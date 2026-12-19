@@ -1,0 +1,14 @@
+test_140_small_instances (test_oracle.OracleTests.test_140_small_instances) ... ok
+test_14_job_boundary (test_oracle.OracleTests.test_14_job_boundary) ... ok
+test_invalid_input_has_no_recommendation (test_oracle.OracleTests.test_invalid_input_has_no_recommendation) ... ok
+test_one_order_can_get_worse (test_oracle.OracleTests.test_one_order_can_get_worse) ... ok
+test_bad_data (test_schedule.Scheduling.test_bad_data) ... ok
+test_example (test_schedule.Scheduling.test_example) ... ok
+test_impossible_due_date (test_schedule.Scheduling.test_impossible_due_date) ... ok
+test_review (test_schedule.Scheduling.test_review) ... ok
+test_tie (test_schedule.Scheduling.test_tie) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.306s
+
+OK

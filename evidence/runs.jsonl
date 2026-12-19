@@ -1,0 +1,5 @@
+{"jobs": [["A", 8, 20], ["B", 3, 4], ["C", 2, 6]], "status": "needs_review", "baseline": 14, "candidate": 0, "sequence": ["B", "C", "A"], "reviewed": false}
+{"jobs": [["C", 2, 6], ["B", 3, 4], ["A", 8, 20]], "status": "needs_review", "baseline": 1, "candidate": 0, "sequence": ["B", "C", "A"], "reviewed": false}
+{"jobs": [["X", 4, 1], ["Y", 1, 2]], "status": "needs_review", "baseline": 6, "candidate": 4, "sequence": ["Y", "X"], "reviewed": false}
+{"jobs": [], "status": "invalid", "reviewed": false}
+{"jobs": [["A", 2, 2], ["A", 1, 3]], "status": "invalid", "reviewed": false}

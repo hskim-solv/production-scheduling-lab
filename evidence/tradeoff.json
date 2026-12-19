@@ -1,0 +1,22 @@
+{
+  "status": "needs_review",
+  "order": [
+    "Y",
+    "X"
+  ],
+  "input_loss": 6,
+  "candidate_loss": 4,
+  "job_tardiness": {
+    "X": [
+      3,
+      4
+    ],
+    "Y": [
+      3,
+      0
+    ]
+  },
+  "worse_off": [
+    "X"
+  ]
+}

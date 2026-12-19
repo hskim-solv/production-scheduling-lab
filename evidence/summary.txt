@@ -1,0 +1,2 @@
+total job-minutes: [2389, 1099, 969]
+strict improvement vs earliest due: 31
