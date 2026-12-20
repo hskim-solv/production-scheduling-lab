@@ -116,3 +116,67 @@ class ProtectedShiftTests(unittest.TestCase):
                              (len(fits), len(totals)))
             self.assertEqual(check["best"] and check["best"]["total"],
                              min(totals, default=None))
+
+
+class JointProtectionTests(unittest.TestCase):
+    jobs = [("A", 1, 1), ("B", 1, 2), ("C", 4, 3)]
+
+    def test_two_individual_solutions_need_not_share_an_order(self):
+        for name, order in (("A", "ACB"), ("B", "BCA")):
+            single = review_shift(self.jobs, 10, protected=name)["protection"]
+            self.assertEqual(single["best"]["order"], list(order))
+        for names in (["A", "B"], ("B", "A")):
+            result = review_shift(self.jobs, 10, protected=names)
+            self.assertEqual(result["status"], "hold_shift_end")
+            self.assertEqual(result["protection"], {
+                "late_caps": {"A": 0, "B": 0},
+                "individual_fits": {"A": 1, "B": 1},
+                "shift_fits": 4, "protected_fits": 0, "best": None,
+            })
+
+    def test_joint_solution_at_shift_boundary(self):
+        check = review_shift(self.jobs, 13, protected=["A", "B"])["protection"]
+        self.assertEqual((check["shift_fits"], check["protected_fits"]), (6, 1))
+        self.assertEqual(check["best"]["order"], list("ABC"))
+        self.assertEqual(check["best"]["total"], 10)
+
+    def test_only_second_protected_job_harmed(self):
+        result = review_shift(JOBS, 13, protected=["N", "L-31"])
+        self.assertEqual(result["status"], "hold_protected")
+        self.assertEqual(result["protection"]["best"], result["edd"])
+
+    def test_protected_input(self):
+        self.assertEqual(review_shift(JOBS, 13, protected=["M"]),
+                         review_shift(JOBS, 13, protected="M"))
+        for invalid in ((), ["M", "M"], ["M", "X"], ["M", []], {"M"}, 0):
+            with self.assertRaises(ValueError):
+                review_shift(JOBS, 13, protected=invalid)
+
+    def test_joint_counts_against_occupied_minutes(self):
+        from itertools import permutations
+
+        jobs = [("C", 4, 3), ("A", 1, 0), ("B", 1, 2)]
+        for stop, end, names in product([(0, 2), (2, 5), (5, 9)], range(8, 15),
+                                        ["AB", "AC", "BC", "ABC"]):
+            def losses(order):
+                minute = 0
+                late = {}
+                for job, length, due in order:
+                    while set(range(minute, minute + length)) & set(range(*stop)):
+                        minute += 1
+                    minute += length
+                    late[job] = max(0, minute - due)
+                return minute, late
+
+            caps = losses(sorted(jobs, key=lambda job: job[2]))[1]
+            fits = [late for finish, late in map(losses, permutations(jobs))
+                    if finish <= end]
+            counts = {j: sum(row[j] <= caps[j] for row in fits) for j in names}
+            joint = [row for row in fits if all(row[j] <= caps[j] for j in names)]
+            check = review_shift(jobs, end, stop, protected=list(names))["protection"]
+            self.assertEqual(check["individual_fits"], counts)
+            self.assertEqual((check["shift_fits"], check["protected_fits"]),
+                             (len(fits), len(joint)))
+            best = min(joint, key=lambda row: sum(row.values()), default=None)
+            self.assertEqual(check["best"] and check["best"]["order"],
+                             list(best) if best else None)

@@ -9,7 +9,7 @@ from scheduling import simulate
 
 
 def review_shift(jobs, shift_end, stop=(5, 9), *, protected=None):
-    """Optionally cap one job's tardiness at its outage-adjusted EDD value."""
+    """Cap each protected job's tardiness at its own outage-adjusted EDD value."""
     if type(shift_end) is not int or shift_end < 0:
         raise ValueError("shift_end must be a nonnegative integer")
     if (not isinstance(stop, (list, tuple)) or len(stop) != 2
@@ -21,9 +21,13 @@ def review_shift(jobs, shift_end, stop=(5, 9), *, protected=None):
         raise ValueError("invalid jobs")
 
     specs = {name: (duration, due) for name, duration, due in jobs}
+    names = ()
     if protected is not None:
-        if not isinstance(protected, str) or protected not in specs:
-            raise ValueError("unknown protected job")
+        names = (protected,) if isinstance(protected, str) else protected
+        if (not isinstance(names, (list, tuple)) or not names
+                or any(not isinstance(j, str) or j not in specs for j in names)
+                or len(set(names)) != len(names)):
+            raise ValueError("expected one or more distinct known protected jobs")
         if len(specs) > 7:
             raise ValueError("protected search supports at most 7 jobs")
 
@@ -56,7 +60,7 @@ def review_shift(jobs, shift_end, stop=(5, 9), *, protected=None):
     # A blocked proposal says nothing about feasibility of other permutations.
     if candidate["overrun"]:
         status = "hold_shift_end"
-    elif protected in worse:
+    elif any(j in worse for j in names):
         status = "hold_protected"
     elif baseline["overrun"] or worse or candidate["total"] < baseline["total"]:
         status = "needs_review"
@@ -64,8 +68,9 @@ def review_shift(jobs, shift_end, stop=(5, 9), *, protected=None):
         status = "keep_edd"
     result = {"status": status, "shift_end": shift_end, "stop": stop,
               "edd": baseline, "candidate": candidate, "worse_off": worse}
-    if protected is not None:
-        cap = baseline["plan"][protected][2]
+    if names:
+        caps = {j: baseline["plan"][j][2] for j in names}
+        individual = dict.fromkeys(names, 0)
         shift_fits = protected_fits = 0
         best = None
         # Earliest starts minimize all finish times for a fixed order.
@@ -75,14 +80,20 @@ def review_shift(jobs, shift_end, stop=(5, 9), *, protected=None):
             if option["overrun"]:
                 continue
             shift_fits += 1
-            if option["plan"][protected][2] > cap:
+            met = [j for j in names if option["plan"][j][2] <= caps[j]]
+            for j in met:
+                individual[j] += 1
+            if len(met) != len(names):
                 continue
             protected_fits += 1
             if best is None or option["total"] < best["total"]:
                 best = option
+        # Keep the original single-job response for existing callers.
+        details = ({"job": names[0], "late_cap": caps[names[0]]} if len(names) == 1
+                   else {"late_caps": caps, "individual_fits": individual})
         result["protection"] = {
-            "job": protected, "late_cap": cap, "shift_fits": shift_fits,
-            "protected_fits": protected_fits, "best": best,
+            **details, "shift_fits": shift_fits, "protected_fits": protected_fits,
+            "best": best,
         }
     return result
 
@@ -90,7 +101,12 @@ def review_shift(jobs, shift_end, stop=(5, 9), *, protected=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("shift_end", type=int)
-    parser.add_argument("--protect", choices=["L-31", "M", "N"])
+    parser.add_argument("--protect", action="append", help="repeat once per job",
+                        choices=["L-31", "M", "N"])
     args = parser.parse_args()
     sample = [("L-31", 4, 2), ("M", 1, 3), ("N", 3, 4)]
-    print(json.dumps(review_shift(sample, args.shift_end, protected=args.protect), indent=2))
+    try:
+        result = review_shift(sample, args.shift_end, protected=args.protect)
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, indent=2))
