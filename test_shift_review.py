@@ -57,3 +57,62 @@ class ShiftReviewTests(unittest.TestCase):
                 self.assertEqual(result[key]["overrun"], expected)
             self.assertEqual(result["status"] == "hold_shift_end",
                              bool(result["candidate"]["overrun"]))
+
+
+class ProtectedShiftTests(unittest.TestCase):
+    jobs = [("L-31", 3, 2), ("M", 4, 3), ("N", 1, 4)]
+
+    def test_shift_only_alternatives_break_protection(self):
+        result = review_shift(self.jobs, 12, protected="L-31")
+        self.assertEqual(result["edd"]["overrun"], {"M": 1, "N": 2})
+        self.assertEqual(result["candidate"]["overrun"], {"M": 1})
+        self.assertEqual(result["protection"], {
+            "job": "L-31", "late_cap": 1, "shift_fits": 2, "protected_fits": 0,
+            "best": None,
+        })
+        self.assertEqual(review_shift(self.jobs, 11, protected="L-31")
+                         ["protection"]["shift_fits"], 0)
+
+    def test_existing_lateness_allowed_at_exact_cutoff(self):
+        check = review_shift(self.jobs, 13, protected="L-31")["protection"]
+        self.assertEqual((check["shift_fits"], check["protected_fits"]), (5, 1))
+        self.assertEqual(check["best"]["order"], ["L-31", "N", "M"])
+        self.assertEqual(check["best"]["total"], 11)
+        self.assertEqual(check["best"]["plan"]["L-31"], (0, 3, 1))
+
+    def test_protection_blocks_lower_total_even_when_shift_fits(self):
+        result = review_shift(JOBS, 13, protected="L-31")
+        self.assertEqual(result["status"], "hold_protected")
+        self.assertEqual(result["protection"]["best"], result["edd"])
+
+    def test_invalid_protection_or_oversize_search(self):
+        for jobs, label in [(JOBS, "missing"), (JOBS, []),
+                            ([(str(i), 1, 0) for i in range(8)], "0")]:
+            with self.assertRaises(ValueError):
+                review_shift(jobs, 13, protected=label)
+
+    def test_counts_against_minute_slots(self):
+        from itertools import permutations
+
+        for stop, end, label in product([(0, 2), (2, 5), (5, 9)], range(8, 15),
+                                        ["L-31", "M", "N"]):
+            def losses(order):
+                cursor = 0
+                late = {}
+                for name, duration, due in order:
+                    while set(range(cursor, cursor + duration)) & set(range(*stop)):
+                        cursor += 1
+                    cursor += duration
+                    late[name] = max(0, cursor - due)
+                return cursor, late
+
+            # Fixture is already in due-date order.
+            cap = losses(self.jobs)[1][label]
+            fits = [late for finish, late in map(losses, permutations(self.jobs))
+                    if finish <= end]
+            totals = [sum(row.values()) for row in fits if row[label] <= cap]
+            check = review_shift(self.jobs, end, stop, protected=label)["protection"]
+            self.assertEqual((check["shift_fits"], check["protected_fits"]),
+                             (len(fits), len(totals)))
+            self.assertEqual(check["best"] and check["best"]["total"],
+                             min(totals, default=None))
