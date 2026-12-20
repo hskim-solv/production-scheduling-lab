@@ -4,12 +4,18 @@
 
 [주문별 결과](evidence/tradeoff.json) · [100건 비교](evidence/cases.csv) · [강의와 고객 검수표](HANDOFF.md)
 
+## 중단 전후에 주문을 나눠 배정하기
+
+[10분 실습과 검수표](docs/downtime.md)에서 5분부터 9분까지 설비가 멈출 때를 다룹니다. 총 지각이 20분에서 9분으로 줄어도 한 주문은 6분 더 늦어집니다. 별도의 분 단위 전수 검사로 216개 작은 조건을 대조했습니다.
+
+`python downtime.py examples/downtime.json` · [불가능한 입력](examples/downtime-hold.json)
+
 ## 3분 재현
 
 Python 3.12 기준입니다. 첫 설치 후에는 네트워크나 인증 키가 필요 없습니다.
 
 ```bash
-git clone --depth 1 https://github.com/hskim-solv/production-scheduling-lab.git
+git clone --depth 1 --branch portfolio/a-downtime-oracle https://github.com/hskim-solv/production-scheduling-lab.git
 cd production-scheduling-lab
 python -m venv .venv
 source .venv/bin/activate
